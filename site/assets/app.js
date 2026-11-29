@@ -1,11 +1,15 @@
 /*
- * Painel: lê data.json (gerado pelo pipeline) e desenha blocos, gráficos e tabela.
+ * Painel: lê data.json (gerado pelo pipeline) e desenha o quadro, os gráficos
+ * e a tabela. Duas telas na mesma página, trocadas pelo hash da URL:
+ * #painel (padrão) e #pipeline (desenhada por pipeline.js).
  * O português está no HTML; o inglês fica em EN. Gráficos com Chart.js.
  */
 const EN = {
+  pular: "Skip to content",
   marca: "BR Indicators",
+  "nav.painel": "Dashboard", "nav.pipeline": "ETL pipeline",
   titulo: "Brazil economic indicators",
-  lead: "Interest rates, inflation, FX, activity, and unemployment in one place, from the public APIs of Brazil's Central Bank and IBGE. The data goes through a data engineering pipeline with Airflow and dbt, described at the end of the page.",
+  lead: "Interest rates, inflation, FX, activity, and unemployment straight from the public APIs of Brazil's Central Bank and IBGE, refreshed every month by a data pipeline built with Airflow and dbt.",
   sintetico: "Warning: this version was built with synthetic test data, not the real data.",
   ultimos: "Latest value of each indicator",
   periodo: "Period",
@@ -16,46 +20,39 @@ const EN = {
   "g.ibc": "Economic activity", "g.ibc.sub": "IBC-Br, 12-month change (%)",
   "g.deso": "Unemployment", "g.deso.sub": "Unemployment rate, rolling quarter (%)",
   tabela: "See the data as a table",
-  como: "How it works",
-  "como.lead": "An ELT pipeline that runs locally with Docker and publishes only this static site. The code is open source.",
-  "arq.bcb": "5 series", "arq.af": "monthly · retries · backfill", "arq.raw": "idempotent upsert",
-  "arq.dbt1": "incremental fact · dimensions", "arq.dbt2": "tests · unit tests · freshness",
-  "arq.dbt3": "docs with lineage", "arq.site": "This site",
-  "c1.t": "Orchestration",
-  c1: "Monthly DAG with <code>catchup</code>: backfilling since 2015 is one command. One task per indicator (dynamic task mapping), retries with exponential backoff, and a 3-month lookback window on every run, because IPCA is released the following month and series get revised.",
-  "c2.t": "Idempotent loading",
-  c2: "Upsert by (indicator, date) into the <code>raw</code> schema. Re-running never duplicates, and a source revision only changes what changed. Every run is logged in <code>raw.cargas</code>, which feeds <code>source freshness</code>.",
-  "c3.t": "Modeling",
-  c3: "Staging per source, an intermediate layer that brings everything to monthly grain using the catalog's aggregation rule, and marts with an incremental <code>fct_indicador_mensal</code>, <code>dim_indicador</code>, <code>dim_calendario</code>, and the dashboard mart.",
-  "c4.t": "Quality",
-  c4: "Key, relationship, and plausible-range tests; a test that reconciles the published 12-month IPCA with the compounded monthly changes; and dbt unit tests for the real interest rate (Fisher equation).",
-  "l.docs": "Documentation and lineage (dbt docs)", "l.repo": "Code on GitHub", "l.port": "Portfolio",
+  "ch.t": "How these numbers get here",
+  "ch.p": "An Airflow DAG pulls the series from the Central Bank and IBGE, writes them to Postgres, and calls dbt, which models, tests, and delivers the table this dashboard reads.",
+  "ch.a": "See the pipeline",
+  "l.docs": "Documentation and lineage (dbt docs)", "l.repo": "Code on GitHub", "l.dag": "The DAG on GitHub", "l.port": "Portfolio",
   rodape: "Sources: Central Bank of Brazil (SGS) and IBGE (SIDRA). The data is public; this site is not affiliated with those institutions. Built by José Camacho.",
 };
 
 const TXT = {
   pt: {
-    dadosAte: (m) => `Dados até ${m}`, geradoEm: (d) => `Gerado em ${d}`,
+    dadosAte: (m) => `Dados até ${m}`, geradoEm: (d) => `Atualizado em ${d}`,
     em12: "em 12 meses", pp: "p.p.", mes: "Mês",
     tiles: { selic_meta: "Selic (meta)", ipca_12m: "IPCA 12 meses", juros_real: "Juros real", dolar_venda: "Dólar (média)", ibc_br_var_12m: "IBC-Br, 12 meses", desocupacao: "Desemprego" },
     series: { selic_meta: "Selic", ipca_12m: "IPCA 12m", juros_real: "Juros real", dolar_venda: "Dólar", ibc_br_var_12m: "IBC-Br 12m", desocupacao: "Desocupação" },
+    spark: (n) => `Últimos ${n} meses`,
   },
   en: {
-    dadosAte: (m) => `Data through ${m}`, geradoEm: (d) => `Built on ${d}`,
+    dadosAte: (m) => `Data through ${m}`, geradoEm: (d) => `Updated on ${d}`,
     em12: "over 12 months", pp: "p.p.", mes: "Month",
     tiles: { selic_meta: "Selic (target)", ipca_12m: "IPCA 12 months", juros_real: "Real interest", dolar_venda: "USD/BRL (avg)", ibc_br_var_12m: "IBC-Br, 12 months", desocupacao: "Unemployment" },
     series: { selic_meta: "Selic", ipca_12m: "IPCA 12m", juros_real: "Real rate", dolar_venda: "USD/BRL", ibc_br_var_12m: "IBC-Br 12m", desocupacao: "Unemployment" },
+    spark: (n) => `Last ${n} months`,
   },
 };
 
 const UNIDADE = { selic_meta: "%", ipca_12m: "%", juros_real: "%", dolar_venda: "R$", ibc_br_var_12m: "%", desocupacao: "%" };
+const MESES_NO_SPARK = 24;
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem storage */ } },
 };
 
-const estado = { lang: "pt", anos: 10, dados: null, graficos: [] };
+const estado = { lang: "pt", anos: 10, dados: null, graficos: [], vista: "painel" };
 const root = document.documentElement;
 
 /* ---------- idioma ---------- */
@@ -74,20 +71,37 @@ function aplicarIdioma(lang) {
   document.querySelectorAll("#idioma button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   store.set("lang", lang);
   if (estado.dados) desenhar();
+  desenharPipeline();
 }
 
 /* ---------- formatação ---------- */
-const fmt = (v, casas = 2) => v == null ? "–" : new Intl.NumberFormat(estado.lang === "en" ? "en-US" : "pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }).format(v);
+const locale = () => (estado.lang === "en" ? "en-US" : "pt-BR");
+const fmt = (v, casas = 2) => v == null ? "–" : new Intl.NumberFormat(locale(), { minimumFractionDigits: casas, maximumFractionDigits: casas }).format(v);
 const fmtMes = (iso) => {
   const [a, m] = iso.split("-").map(Number);
-  return new Intl.DateTimeFormat(estado.lang === "en" ? "en-US" : "pt-BR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(a, m - 1, 1)));
+  return new Intl.DateTimeFormat(locale(), { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(a, m - 1, 1)));
 };
+const fmtData = (d) => new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeZone: "UTC" }).format(d);
 const cor = (nome) => getComputedStyle(root).getPropertyValue(nome).trim();
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-/* ---------- blocos ---------- */
+/* ---------- quadro ---------- */
 function ultimo(meses, campo) {
   for (let i = meses.length - 1; i >= 0; i--) if (meses[i][campo] != null) return i;
   return -1;
+}
+
+function sparkline(meses, campo, ate) {
+  const valores = meses.slice(Math.max(0, ate - MESES_NO_SPARK + 1), ate + 1).map((m) => m[campo]);
+  const nums = valores.filter((v) => v != null);
+  if (nums.length < 2) return "";
+  const min = Math.min(...nums), max = Math.max(...nums);
+  const faixa = max - min || 1;
+  const x = (i) => (i / (valores.length - 1)) * 100;
+  const y = (v) => 28 - ((v - min) / faixa) * 26 - 1;
+  const pontos = valores.map((v, i) => (v == null ? null : `${x(i).toFixed(2)},${y(v).toFixed(2)}`)).filter(Boolean).join(" ");
+  const zero = min < 0 && max > 0 ? `<line x1="0" x2="100" y1="${y(0).toFixed(2)}" y2="${y(0).toFixed(2)}"/>` : "";
+  return `<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="${TXT[estado.lang].spark(valores.length)}">${zero}<polyline points="${pontos}"/></svg>`;
 }
 
 function desenharTiles() {
@@ -100,16 +114,20 @@ function desenharTiles() {
     const antes = i >= 12 ? meses[i - 12][campo] : null;
     let delta = "";
     if (antes != null) {
-      if (campo === "dolar_venda") {
-        const d = (v / antes - 1) * 100;
-        delta = `${d >= 0 ? "+" : ""}${fmt(d, 1)}% ${t.em12}`;
-      } else {
-        const d = v - antes;
-        delta = `${d >= 0 ? "+" : ""}${fmt(d, 2)} ${t.pp} ${t.em12}`;
-      }
+      const d = campo === "dolar_venda" ? (v / antes - 1) * 100 : v - antes;
+      const seta = d > 0 ? "▲" : d < 0 ? "▼" : "";
+      const num = campo === "dolar_venda" ? `${fmt(Math.abs(d), 1)}%` : `${fmt(Math.abs(d), 2)} ${t.pp}`;
+      delta = `<span class="seta" aria-hidden="true">${seta}</span>${d < 0 ? "−" : d > 0 ? "+" : ""}${num} ${t.em12}`;
     }
-    const valor = campo === "dolar_venda" ? `R$ ${fmt(v, 2)}` : `${fmt(v, 2)}%`;
-    return `<div class="tile"><div class="rotulo">${t.tiles[campo]} · ${fmtMes(meses[i].mes)}</div><div class="valor">${valor}</div><div class="delta">${delta}</div></div>`;
+    const valor = campo === "dolar_venda"
+      ? `<span class="un">R$</span>${fmt(v, 2)}`
+      : `${fmt(v, 2)}<span class="un">%</span>`;
+    return `<div class="leitura" role="listitem">
+      <div class="rotulo"><b>${t.tiles[campo]}</b><span>${fmtMes(meses[i].mes)}</span></div>
+      <div class="valor">${valor}</div>
+      ${sparkline(meses, campo, i)}
+      <div class="delta">${delta}</div>
+    </div>`;
   }).join("");
   document.getElementById("tiles").innerHTML = html;
 }
@@ -129,7 +147,7 @@ const rotulosDiretos = {
     }).filter(Boolean).sort((a, b) => a.y - b.y);
     for (let k = 1; k < itens.length; k++) itens[k].y = Math.max(itens[k].y, itens[k - 1].y + 15);
     ctx.save();
-    ctx.font = "600 12px system-ui, sans-serif";
+    ctx.font = `600 12px ${cor("--font")}`;
     ctx.textBaseline = "middle";
     itens.forEach((it) => {
       const x = Math.min(it.x, chartArea.right) + 8;
@@ -162,6 +180,7 @@ function grafico(id, meses, series, { legenda = false, diretos = false, sufixo =
   const t = TXT[estado.lang];
   const texto = cor("--muted");
   const grade = cor("--grid");
+  Chart.defaults.font.family = cor("--font");
   const c = new Chart(document.getElementById(id), {
     type: "line",
     data: {
@@ -224,6 +243,7 @@ function recorte() {
 function desenharGraficos() {
   estado.graficos.forEach((g) => g.destroy());
   estado.graficos = [];
+  if (!estado.dados || estado.vista !== "painel") return;
   const meses = recorte();
   grafico("c-juros", meses, [["selic_meta", "--series-1"], ["ipca_12m", "--series-2"], ["juros_real", "--series-3"]], { legenda: true, diretos: true, zero: true });
   grafico("c-dolar", meses, [["dolar_venda", "--series-1"]], { sufixo: "R$", casas: 2, marcasX: 3 });
@@ -245,8 +265,7 @@ function desenharMeta() {
   const t = TXT[estado.lang];
   const ultimoMes = d.meses.length ? d.meses[ultimo(d.meses, "selic_meta")].mes : null;
   document.getElementById("meta-dados").textContent = ultimoMes ? t.dadosAte(fmtMes(ultimoMes)) : "";
-  const gerado = new Intl.DateTimeFormat(estado.lang === "en" ? "en-US" : "pt-BR", { dateStyle: "medium" }).format(new Date(d.gerado_em));
-  document.getElementById("meta-gerado").textContent = t.geradoEm(gerado);
+  document.getElementById("meta-gerado").textContent = t.geradoEm(fmtData(new Date(d.gerado_em)));
   document.getElementById("aviso-sintetico").hidden = !d.sintetico;
 }
 
@@ -256,6 +275,24 @@ function desenhar() {
   desenharGraficos();
   desenharTabela();
 }
+
+/* ---------- telas (#painel, #pipeline) ---------- */
+const VISTAS = ["painel", "pipeline"];
+
+function mostrarVista(nome, { rolar = true } = {}) {
+  if (!VISTAS.includes(nome)) return;
+  const mudou = nome !== estado.vista;
+  estado.vista = nome;
+  document.querySelectorAll(".vista").forEach((v) => { v.hidden = v.dataset.vista !== nome; });
+  document.querySelectorAll(".vistas a").forEach((a) => {
+    if (a.dataset.vista === nome) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  if (mudou && rolar) window.scrollTo(0, 0);
+  // Chart.js não mede canvas escondido: os gráficos são refeitos ao voltar para o painel
+  desenharGraficos();
+}
+
+function vistaDoHash() { return location.hash.slice(1); }
 
 /* ---------- controles ---------- */
 document.querySelectorAll("#idioma button").forEach((b) => b.addEventListener("click", () => aplicarIdioma(b.dataset.lang)));
@@ -271,17 +308,21 @@ document.getElementById("tema").addEventListener("click", () => {
   const escuro = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   root.dataset.theme = escuro ? "light" : "dark";
   store.set("tema", root.dataset.theme);
-  if (estado.dados) desenharGraficos();
+  desenharGraficos();
 });
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (estado.dados && !root.dataset.theme) desenharGraficos(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (!root.dataset.theme) desenharGraficos(); });
+window.addEventListener("hashchange", () => mostrarVista(vistaDoHash()));
 
-const langInicial = store.get("lang") || ((navigator.language || "pt").toLowerCase().startsWith("pt") ? "pt" : "en");
-aplicarIdioma(langInicial);
-
-fetch("data.json")
-  .then((r) => r.json())
-  .then((d) => { estado.dados = d; desenhar(); })
-  .catch((e) => {
-    document.getElementById("tiles").textContent = "Não foi possível carregar data.json / Could not load data.json";
-    console.error(e);
-  });
+/* pipeline.js carrega depois deste arquivo; a inicialização espera os dois */
+document.addEventListener("DOMContentLoaded", () => {
+  mostrarVista(VISTAS.includes(vistaDoHash()) ? vistaDoHash() : "painel", { rolar: false });
+  const langInicial = store.get("lang") || ((navigator.language || "pt").toLowerCase().startsWith("pt") ? "pt" : "en");
+  aplicarIdioma(langInicial);
+  fetch("data.json")
+    .then((r) => r.json())
+    .then((d) => { estado.dados = d; desenhar(); desenharPipeline(); })
+    .catch((e) => {
+      document.getElementById("tiles").textContent = "Não foi possível carregar data.json / Could not load data.json";
+      console.error(e);
+    });
+});

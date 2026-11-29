@@ -57,7 +57,8 @@ def exportar() -> dict:
             ]
             cur.execute(
                 "select indicador_id, fonte, codigo_fonte, nome, nome_en, unidade,"
-                " descricao, descricao_en from marts.dim_indicador order by indicador_id"
+                " periodicidade, agregacao_mensal, descricao, descricao_en"
+                " from marts.dim_indicador order by indicador_id"
             )
             nomes = [d.name for d in cur.description]
             indicadores = [dict(zip(nomes, linha, strict=True)) for linha in cur.fetchall()]

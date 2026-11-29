@@ -6,6 +6,7 @@ Central (SGS) e do IBGE (SIDRA), modelados em camadas e publicados como um
 painel estático.
 
 **Painel:** https://jvcamacho.dev/indicadores-br/ ·
+**Pipeline (os componentes do ETL):** https://jvcamacho.dev/indicadores-br/#pipeline ·
 **Documentação e linhagem (dbt docs):** https://jvcamacho.dev/indicadores-br/dbt-docs/
 
 > *EN: An ELT pipeline for Brazilian economic indicators (Central Bank and
@@ -118,7 +119,7 @@ Melhorias planejadas, para aprender dbt e Airflow na prática:
 dags/                 DAG do Airflow
 indicadores/          extração e carga (clientes do SGS e do SIDRA, upsert, CLI, montagem do site)
 dbt/                  projeto dbt: seeds, staging, intermediate, marts, testes, macros
-site/                 painel estático (HTML, CSS, JS com Chart.js), PT/EN
+site/                 site estático com duas telas, painel e pipeline (HTML, CSS, JS com Chart.js), PT/EN
 tests/                pytest + API falsa
 docker/               imagem do Airflow (com o dbt num venv próprio) e init do warehouse
 scripts/publicar.sh   publica build/site na gh-pages
