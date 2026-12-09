@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-title-en="Brazil economic indicators">Indicadores econômicos do Brasil</title>
+<meta name="description" content="Selic, IPCA, juros real, dólar, IBC-Br e desemprego, atualizados por um pipeline Airflow + dbt. Brazil economic indicators.">
+<meta name="theme-color" content="#0F2342">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="pular" href="#conteudo" data-i18n="pular">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="wrap barra">
+    <a class="marca" href="#painel"><span class="selo" aria-hidden="true"></span><span data-i18n="marca">Indicadores BR</span></a>
+    <nav class="vistas" aria-label="Telas / Views">
+      <a href="#painel" data-vista="painel" data-i18n="nav.painel">Painel</a>
+      <a href="#pipeline" data-vista="pipeline" data-i18n="nav.pipeline">Pipeline ETL</a>
+    </nav>
+    <div class="controles">
+      <div class="seg seg-ink" id="idioma" role="group" aria-label="Idioma / Language">
+        <button type="button" data-lang="pt" aria-pressed="true">PT</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="btn-icon" id="tema" aria-label="Tema / Theme">◐</button>
+    </div>
+  </div>
+</header>
+
+<main id="conteudo" tabindex="-1">
+
+<!-- ============ Tela 1: painel ============ -->
+<div class="vista" id="v-painel" data-vista="painel">
+  <section class="cabeca" aria-labelledby="t-titulo">
+    <div class="wrap">
+      <h1 id="t-titulo" data-i18n="titulo">Indicadores econômicos do Brasil</h1>
+      <p class="lead" data-i18n="lead">Juros, inflação, câmbio, atividade e desemprego direto das APIs públicas do Banco Central e do IBGE, atualizados todo mês por um pipeline de dados com Airflow e dbt.</p>
+      <p class="meta"><span id="meta-dados"></span><span id="meta-gerado"></span></p>
+      <p class="aviso" id="aviso-sintetico" hidden data-i18n="sintetico">Atenção: esta versão foi gerada com dados sintéticos de teste, e não com os dados reais.</p>
+      <h2 class="vh" id="t-ultimos" data-i18n="ultimos">Último valor de cada indicador</h2>
+      <div class="quadro" id="tiles" role="list" aria-labelledby="t-ultimos"></div>
+    </div>
+  </section>
+
+  <div class="wrap corpo">
+    <section class="bloco" aria-labelledby="t-juros">
+      <div class="cab-bloco">
+        <div>
+          <h2 id="t-juros" data-i18n="g.juros">Juros e inflação</h2>
+          <p class="sub" data-i18n="g.juros.sub">Meta Selic, IPCA acumulado em 12 meses e o juro real que resulta deles (% ao ano).</p>
+        </div>
+        <div class="filtros">
+          <span class="rotulo" id="r-periodo" data-i18n="periodo">Período</span>
+          <div class="seg" id="periodo" role="group" aria-labelledby="r-periodo">
+            <button type="button" data-anos="5" aria-pressed="false" data-i18n="p5">5 anos</button>
+            <button type="button" data-anos="10" aria-pressed="true" data-i18n="p10">10 anos</button>
+            <button type="button" data-anos="0" aria-pressed="false" data-i18n="ptudo">Tudo</button>
+          </div>
+        </div>
+      </div>
+      <div class="painel">
+        <div class="chart"><canvas id="c-juros" role="img" aria-label="Selic, IPCA 12 meses e juros real"></canvas></div>
+      </div>
+      <div class="grade">
+        <div class="painel">
+          <h3 data-i18n="g.dolar">Dólar comercial</h3>
+          <p class="sub" data-i18n="g.dolar.sub">Média mensal, R$ por US$</p>
+          <div class="chart pequeno"><canvas id="c-dolar" role="img" aria-label="Dólar"></canvas></div>
+        </div>
+        <div class="painel">
+          <h3 data-i18n="g.ibc">Atividade econômica</h3>
+          <p class="sub" data-i18n="g.ibc.sub">IBC-Br, variação em 12 meses (%)</p>
+          <div class="chart pequeno"><canvas id="c-ibc" role="img" aria-label="IBC-Br"></canvas></div>
+        </div>
+        <div class="painel">
+          <h3 data-i18n="g.deso">Desemprego</h3>
+          <p class="sub" data-i18n="g.deso.sub">Taxa de desocupação, trimestre móvel (%)</p>
+          <div class="chart pequeno"><canvas id="c-deso" role="img" aria-label="Desocupação"></canvas></div>
+        </div>
+      </div>
+      <details>
+        <summary data-i18n="tabela">Ver os dados em tabela</summary>
+        <div class="tabela"><table id="tabela"></table></div>
+      </details>
+    </section>
+
+    <section class="chamada" aria-labelledby="t-chamada">
+      <div>
+        <h2 id="t-chamada" data-i18n="ch.t">Como esses números chegam aqui</h2>
+        <p data-i18n="ch.p">Um DAG do Airflow busca as séries no Banco Central e no IBGE, grava no Postgres e chama o dbt, que modela, testa e entrega a tabela que este painel lê.</p>
+      </div>
+      <a class="botao" href="#pipeline" data-i18n="ch.a">Ver o pipeline</a>
+    </section>
+  </div>
+</div>
+
+<!-- ============ Tela 2: pipeline ETL ============ -->
+<div class="vista" id="v-pipeline" data-vista="pipeline" hidden>
+  <section class="cabeca" aria-labelledby="t-pl">
+    <div class="wrap">
+      <h1 id="t-pl" data-i18n="pl.titulo">O pipeline por trás do painel</h1>
+      <p class="lead" data-i18n="pl.lead">Um ELT com Airflow e dbt: extrai das APIs públicas, carrega no Postgres e transforma em camadas testadas. Roda localmente com Docker, e uma vez por mês o GitHub Actions refaz tudo e republica este site.</p>
+      <h2 class="vh" id="t-status" data-i18n="pl.status">Situação do pipeline</h2>
+      <div class="quadro quadro-status" id="status" role="list" aria-labelledby="t-status"></div>
+    </div>
+  </section>
+
+  <section class="mapa-secao" aria-labelledby="t-mapa">
+    <div class="wrap">
+      <div class="mp-cab">
+        <h2 id="t-mapa" data-i18n="mp.t">Cada componente, na última execução</h2>
+        <p class="mp-geral e-sem" id="mp-geral" role="status"></p>
+        <button type="button" class="btn-icon mp-pausa" id="mp-pausa" aria-label="Pausar animação">❚❚</button>
+      </div>
+      <ul class="mp-legenda">
+        <li><i class="e-ok"></i><span data-i18n="mp.leg.ok">Funcionou</span></li>
+        <li><i class="e-rodando"></i><span data-i18n="mp.leg.rodando">Rodando agora</span></li>
+        <li><i class="e-atencao"></i><span data-i18n="mp.leg.atencao">Pede atenção</span></li>
+        <li><i class="e-falhou"></i><span data-i18n="mp.leg.falhou">Falhou</span></li>
+        <li><i class="e-sem"></i><span data-i18n="mp.leg.sem">Não executado ou sem medição</span></li>
+      </ul>
+      <div class="mapa"><svg id="mapa" role="group" aria-label="Mapa do pipeline"></svg></div>
+      <div class="detalhe" id="d-mapa" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div class="wrap corpo">
+    <section class="bloco" aria-labelledby="t-dag">
+      <div class="cab-bloco">
+        <div>
+          <h2 id="t-dag" data-i18n="dag.t">Uma execução, tarefa por tarefa</h2>
+          <p class="sub" data-i18n="dag.sub">O DAG <code>indicadores_br</code> no Airflow. Escolha uma tarefa para ver o que ela faz e onde está o código.</p>
+        </div>
+      </div>
+      <div class="painel diag"><svg id="g-dag" role="group" aria-label="DAG indicadores_br"></svg></div>
+      <div class="detalhe" id="d-dag" aria-live="polite"></div>
+      <dl class="fatos">
+        <div><dt data-i18n="f.agenda.t">Agendamento</dt><dd data-i18n="f.agenda">Mensal, com <code>catchup</code> desde janeiro de 2015: o backfill inteiro é um comando.</dd></div>
+        <div><dt data-i18n="f.retry.t">Falhas</dt><dd data-i18n="f.retry">3 novas tentativas por tarefa, com backoff exponencial de 1 até 20 minutos.</dd></div>
+        <div><dt data-i18n="f.par.t">Paralelismo</dt><dd data-i18n="f.par">Até 3 execuções do DAG ao mesmo tempo e até 3 extrações por execução, para não sobrecarregar as APIs.</dd></div>
+        <div><dt data-i18n="f.http.t">HTTP</dt><dd data-i18n="f.http">A sessão repete 4 vezes em 429 e 5xx e respeita o <code>Retry-After</code> da fonte.</dd></div>
+      </dl>
+    </section>
+
+    <section class="bloco" aria-labelledby="t-dbt">
+      <div class="cab-bloco">
+        <div>
+          <h2 id="t-dbt" data-i18n="dbt.t">Modelagem em camadas no dbt</h2>
+          <p class="sub" data-i18n="dbt.sub">Da tabela bruta à tabela do painel. Escolha um modelo para ver a linhagem dele, a materialização e os testes.</p>
+        </div>
+      </div>
+      <div class="painel diag"><svg id="g-dbt" role="group" aria-label="Linhagem dbt"></svg></div>
+      <div class="detalhe" id="d-dbt" aria-live="polite"></div>
+    </section>
+
+    <section class="bloco" aria-labelledby="t-qual">
+      <div class="cab-bloco">
+        <div>
+          <h2 id="t-qual" data-i18n="q.t">Verificações que barram dado ruim</h2>
+          <p class="sub" data-i18n="q.sub">Se uma delas falha, o dbt interrompe o que depende dela e o site não é republicado com o erro.</p>
+        </div>
+      </div>
+      <div class="tabela tabela-texto">
+        <table>
+          <thead><tr><th data-i18n="q.h1">Verificação</th><th data-i18n="q.h2">O que ela pega</th><th data-i18n="q.h3">Onde roda</th></tr></thead>
+          <tbody>
+            <tr><td data-i18n="q1.a">Chaves únicas e não nulas</td><td data-i18n="q1.b">Linha duplicada ou sem chave em staging e nos marts.</td><td><code>dbt build</code></td></tr>
+            <tr><td data-i18n="q2.a">Relacionamentos</td><td data-i18n="q2.b">Observação de um indicador que não está no catálogo; fato sem mês no calendário.</td><td><code>dbt build</code></td></tr>
+            <tr><td data-i18n="q3.a">Valores aceitos</td><td data-i18n="q3.b">Fonte ou regra de agregação escrita errado no catálogo.</td><td><code>dbt build</code></td></tr>
+            <tr><td data-i18n="q4.a">Faixa plausível</td><td data-i18n="q4.b">Vírgula decimal lida como milhar, unidade trocada, série errada no catálogo.</td><td><code>valor_entre</code></td></tr>
+            <tr><td data-i18n="q5.a">Reconciliação do IPCA</td><td data-i18n="q5.b">IPCA de 12 meses publicado diferente do acumulado das 12 variações mensais em mais de 0,05 p.p.</td><td data-i18n="q5.c">Teste singular</td></tr>
+            <tr><td data-i18n="q6.a">Testes unitários</td><td data-i18n="q6.b">Juro real calculado por subtração em vez da equação de Fisher; IPCA de 12 meses com menos de 12 meses de dado.</td><td><code>unit_tests</code></td></tr>
+            <tr><td data-i18n="q7.a">Dado fresco</td><td data-i18n="q7.b">Pipeline parado: aviso com 35 dias sem carga, erro com 70.</td><td><code>source freshness</code></td></tr>
+            <tr><td data-i18n="q8.a">Carga idempotente</td><td data-i18n="q8.b">Repetir a carga da mesma janela e alterar alguma linha.</td><td>CI</td></tr>
+            <tr><td data-i18n="q9.a">Trava de dado sintético</td><td data-i18n="q9.b">Publicar um site montado com a API falsa do CI.</td><td><code>publicar.sh</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bloco" aria-labelledby="t-cat">
+      <div class="cab-bloco">
+        <div>
+          <h2 id="t-cat" data-i18n="cat.t">Catálogo e cobertura</h2>
+          <p class="sub" data-i18n="cat.sub">Cada indicador é uma linha no seed do dbt. A faixa mostra os meses que já estão na base; o fim vazio é o atraso de publicação de cada fonte.</p>
+        </div>
+      </div>
+      <div class="tabela tabela-texto"><table id="catalogo"></table></div>
+    </section>
+
+    <section class="bloco" aria-labelledby="t-onde">
+      <div class="cab-bloco">
+        <div>
+          <h2 id="t-onde" data-i18n="onde.t">Onde cada parte roda</h2>
+        </div>
+      </div>
+      <div class="ambientes">
+        <div class="painel">
+          <h3 data-i18n="a1.t">Local, com Docker</h3>
+          <p data-i18n="a1">Postgres 16 guarda os metadados do Airflow e o warehouse. O Airflow 3 roda com LocalExecutor, e o dbt fica num virtualenv próprio dentro da imagem, porque as dependências dos dois brigam.</p>
+          <p class="cmd"><code>make up</code> <code>make backfill</code> <code>make dbt</code></p>
+        </div>
+        <div class="painel">
+          <h3 data-i18n="a2.t">Publicação mensal</h3>
+          <p data-i18n="a2">Todo dia 16, depois da divulgação do IPCA, o GitHub Actions sobe um Postgres, refaz a extração desde 2015, roda o dbt e as docs e envia o site para a branch <code>gh-pages</code>.</p>
+          <p class="cmd"><code>publicar.yml</code> <code>publicar.sh</code></p>
+        </div>
+        <div class="painel">
+          <h3 data-i18n="a3.t">Integração contínua</h3>
+          <p data-i18n="a3">A cada push: ruff e pytest, o pipeline completo contra uma API falsa com dados sintéticos, a checagem de carga idempotente e o import do DAG num Airflow de verdade.</p>
+          <p class="cmd"><code>ci.yml</code> <code>tests/fake_api.py</code></p>
+        </div>
+      </div>
+      <div class="links">
+        <a href="dbt-docs/index.html" data-i18n="l.docs">Documentação e linhagem (dbt docs)</a>
+        <a href="https://github.com/jvcamacho1/indicadores-br" data-i18n="l.repo">Código no GitHub</a>
+        <a href="https://github.com/jvcamacho1/indicadores-br/blob/main/dags/indicadores_br.py" data-i18n="l.dag">O DAG no GitHub</a>
+        <a href="https://jvcamacho.dev" data-i18n="l.port">Portfólio</a>
+      </div>
+    </section>
+  </div>
+</div>
+
+</main>
+
+<footer><div class="wrap" data-i18n="rodape">Fontes: Banco Central do Brasil (SGS) e IBGE (SIDRA). Os dados são públicos; este site não tem vínculo com as instituições. Feito por José Camacho.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
+<script src="assets/app.js"></script>
+<script src="assets/pipeline.js"></script>
+<script src="assets/estado.js"></script>
+<script src="assets/mapa.js"></script>
+</body>
+</html>
