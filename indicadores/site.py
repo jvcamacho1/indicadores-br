@@ -2,6 +2,7 @@
 
 Lê `marts.mart_painel_mensal` e `marts.dim_indicador`, grava `data.json`
 ao lado dos arquivos de `site/` e copia a documentação estática do dbt.
+O `data.json` leva também o que cada componente fez na execução (`execucao.py`).
 O resultado é uma pasta que qualquer servidor de arquivos serve, e é o que
 vai para a branch gh-pages.
 
@@ -19,7 +20,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from indicadores import carga
+from indicadores import carga, execucao
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ def _numero(valor):
     return float(valor) if isinstance(valor, Decimal) else valor
 
 
-def exportar() -> dict:
+def exportar(dbt_target: Path) -> dict:
     conn = carga.conectar()
     try:
         with conn.cursor() as cur:
@@ -67,6 +68,7 @@ def exportar() -> dict:
                 " from marts.fct_indicador_mensal f group by f.indicador_id"
             )
             ultimo_mes = dict(cur.fetchall())
+        medicao = execucao.medir(conn, dbt_target)
     finally:
         conn.close()
     for i in indicadores:
@@ -74,6 +76,7 @@ def exportar() -> dict:
     return {
         "gerado_em": datetime.now(UTC).isoformat(timespec="seconds"),
         "sintetico": os.environ.get("DADOS_SINTETICOS") == "1",
+        "execucao": medicao,
         "indicadores": indicadores,
         "meses": meses,
     }
@@ -83,7 +86,7 @@ def montar(saida: Path, dbt_target: Path) -> Path:
     if saida.exists():
         shutil.rmtree(saida)
     shutil.copytree(FONTE_DO_SITE, saida)
-    dados = exportar()
+    dados = exportar(dbt_target)
     (saida / "data.json").write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
     docs = dbt_target / "static_index.html"
     if docs.exists():

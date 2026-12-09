@@ -77,7 +77,11 @@ def indicadores_br():
     mais_recente = LatestOnlyOperator(task_id="so_a_execucao_mais_recente")
     dbt_build = BashOperator(
         task_id="dbt_freshness_e_build",
-        bash_command=f"{DBT} source freshness {DBT_ARGS} && {DBT} build {DBT_ARGS}",
+        # o dbt_docs sobrescreve o run_results.json; o mapa do site precisa do resultado do build
+        bash_command=(
+            f"{DBT} source freshness {DBT_ARGS} && {DBT} build {DBT_ARGS}"
+            f" && cp {PROJETO}/dbt/target/run_results.json {PROJETO}/dbt/target/build_results.json"
+        ),
     )
     dbt_docs = BashOperator(
         task_id="dbt_docs",

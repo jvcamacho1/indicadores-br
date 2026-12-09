@@ -68,6 +68,7 @@ jobs:
         run: |
           dbt source freshness --profiles-dir .
           dbt build --profiles-dir .
+          cp target/run_results.json target/build_results.json
           dbt docs generate --static --profiles-dir .
       - run: python -m indicadores site --saida build/site
       - uses: actions/upload-artifact@v4
