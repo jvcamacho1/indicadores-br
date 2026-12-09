@@ -31,7 +31,7 @@ const TXT_MP = {
     nomes: { bcb: "Banco Central", ibge: "IBGE", raw: "Postgres", freshness: "Dado fresco", catalogo: "Catálogo", staging: "Staging", intermediate: "Intermediate", marts: "Marts", testes: "Testes", docs: "Documentação", site: "Montagem", pages: "GitHub Pages", painel: "Painel", actions: "GitHub Actions", airflow: "Airflow" },
     series: { selic_meta: "Selic", ipca_mensal: "IPCA mensal", ipca_12m: "IPCA 12 m", dolar_venda: "Dólar", ibc_br: "IBC-Br", desocupacao: "Desemprego" },
     airflowNota: ["Mesmo percurso,", "na máquina local"],
-    n: { series: (n) => (n === 1 ? "1 série" : `${n} séries`), linhas: (n) => `${fmt(n, 0)} linhas`, modelos: (n) => `${n} modelos`, testes: (a, b) => `${a} de ${b}`, indicadores: (n) => `${n} indicadores`, meses: (n) => `${n} meses`, emDia: "Em dia", gerada: "Gerada" },
+    n: { series: (n) => (n === 1 ? "1 série" : `${n} séries`), linhas: (n) => `${fmt(n, 0)} linhas`, modelos: (n) => `${n} modelos`, testes: (a, b) => `${a} de ${b}`, indicadores: (n) => `${n} indicadores`, meses: (n) => `${n} meses`, emDia: "Em dia", gerada: "Gerada", menosDe1s: "Menos de 1 s" },
     d: {
       bcb: "A API pública SGS, do Banco Central. Cada série é pedida em janelas de até 5 anos.",
       ibge: "A API pública SIDRA, do IBGE, com a taxa de desocupação da PNAD Contínua.",
@@ -74,7 +74,7 @@ const TXT_MP = {
     nomes: { bcb: "Central Bank", ibge: "IBGE", raw: "Postgres", freshness: "Fresh data", catalogo: "Catalog", staging: "Staging", intermediate: "Intermediate", marts: "Marts", testes: "Tests", docs: "Docs", site: "Assembly", pages: "GitHub Pages", painel: "Dashboard", actions: "GitHub Actions", airflow: "Airflow" },
     series: { selic_meta: "Selic", ipca_mensal: "IPCA, month", ipca_12m: "IPCA, 12 m", dolar_venda: "US dollar", ibc_br: "IBC-Br", desocupacao: "Jobless rate" },
     airflowNota: ["Same path, on a", "local machine"],
-    n: { series: (n) => `${n} series`, linhas: (n) => `${fmt(n, 0)} rows`, modelos: (n) => `${n} models`, testes: (a, b) => `${a} of ${b}`, indicadores: (n) => `${n} indicators`, meses: (n) => `${n} months`, emDia: "On time", gerada: "Built" },
+    n: { series: (n) => `${n} series`, linhas: (n) => `${fmt(n, 0)} rows`, modelos: (n) => `${n} models`, testes: (a, b) => `${a} of ${b}`, indicadores: (n) => `${n} indicators`, meses: (n) => `${n} months`, emDia: "On time", gerada: "Built", menosDe1s: "Under 1 s" },
     d: {
       bcb: "The Central Bank's public SGS API. Each series is requested in windows of up to 5 years.",
       ibge: "IBGE's public SIDRA API, with the PNAD Contínua unemployment rate.",
@@ -189,6 +189,7 @@ function arestasDoMapa(series, p) {
 /* ---------- textos de cada componente ---------- */
 function fmtDuracao(s) {
   if (s == null) return "–";
+  if (s === 0) return TXT_MP[estado.lang].n.menosDe1s; // o GitHub só informa segundos inteiros
   if (s < 1) return `${fmt(s, 2)} s`;
   const total = Math.round(s);
   return total < 60 ? `${total} s` : `${Math.floor(total / 60)} min ${total % 60} s`;
