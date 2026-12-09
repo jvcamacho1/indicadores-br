@@ -35,13 +35,23 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: "3.11", cache: pip}
       - run: pip install -r requirements.txt -r requirements-dbt.txt
-      - run: python -m indicadores carregar --desde 2015-01-01
-      - working-directory: dbt
+      # O mapa da tela #pipeline acha cada etapa pelo nome do passo
+      # (ETAPAS, em site/assets/estado.js). Mudou aqui, muda lá.
+      - name: Extrair e carregar
+        run: python -m indicadores carregar --desde 2015-01-01
+      - name: dbt source freshness
+        working-directory: dbt
+        run: dbt source freshness --profiles-dir .
+      - name: dbt build
+        working-directory: dbt
         run: |
-          dbt source freshness --profiles-dir .
           dbt build --profiles-dir .
-          dbt docs generate --static --profiles-dir .
-      - run: python -m indicadores site --saida build/site
+          cp target/run_results.json target/build_results.json
+      - name: dbt docs
+        working-directory: dbt
+        run: dbt docs generate --static --profiles-dir .
+      - name: Montar o site
+        run: python -m indicadores site --saida build/site
       - uses: actions/upload-artifact@v4
         with: {name: site, path: build/site}
       - name: Publicar na gh-pages

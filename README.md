@@ -6,7 +6,7 @@ Central (SGS) e do IBGE (SIDRA), modelados em camadas e publicados como um
 painel estático.
 
 **Painel:** https://jvcamacho.dev/indicadores-br/ ·
-**Pipeline (os componentes do ETL):** https://jvcamacho.dev/indicadores-br/#pipeline ·
+**Pipeline (cada componente e o que fez na última execução):** https://jvcamacho.dev/indicadores-br/#pipeline ·
 **Documentação e linhagem (dbt docs):** https://jvcamacho.dev/indicadores-br/dbt-docs/
 
 > *EN: An ELT pipeline for Brazilian economic indicators (Central Bank and
@@ -101,7 +101,8 @@ python tests/fake_api.py &                        # http://127.0.0.1:8765
 export BCB_BASE_URL=http://127.0.0.1:8765 IBGE_BASE_URL=http://127.0.0.1:8765 DADOS_SINTETICOS=1
 export WAREHOUSE_HOST=localhost WAREHOUSE_USER=... WAREHOUSE_PASSWORD=... WAREHOUSE_DB=...
 python -m indicadores carregar --desde 2015-01-01
-(cd dbt && dbt build --profiles-dir . && dbt docs generate --static --profiles-dir .)
+(cd dbt && dbt source freshness --profiles-dir . && dbt build --profiles-dir . \
+  && cp target/run_results.json target/build_results.json && dbt docs generate --static --profiles-dir .)
 python -m indicadores site
 ```
 
@@ -120,6 +121,8 @@ dags/                 DAG do Airflow
 indicadores/          extração e carga (clientes do SGS e do SIDRA, upsert, CLI, montagem do site)
 dbt/                  projeto dbt: seeds, staging, intermediate, marts, testes, macros
 site/                 site estático com duas telas, painel e pipeline (HTML, CSS, JS com Chart.js), PT/EN
+                      (o mapa do pipeline junta o que a execução mediu, `indicadores/execucao.py`, com a última
+                      execução do `publicar.yml` na API do GitHub; as regras de estado estão em `assets/estado.js`)
 tests/                pytest + API falsa
 docker/               imagem do Airflow (com o dbt num venv próprio) e init do warehouse
 scripts/publicar.sh   publica build/site na gh-pages

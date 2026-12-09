@@ -109,6 +109,25 @@
     </div>
   </section>
 
+  <section class="mapa-secao" aria-labelledby="t-mapa">
+    <div class="wrap">
+      <div class="mp-cab">
+        <h2 id="t-mapa" data-i18n="mp.t">Cada componente, na última execução</h2>
+        <p class="mp-geral e-sem" id="mp-geral" role="status"></p>
+        <button type="button" class="btn-icon mp-pausa" id="mp-pausa" aria-label="Pausar animação">❚❚</button>
+      </div>
+      <ul class="mp-legenda">
+        <li><i class="e-ok"></i><span data-i18n="mp.leg.ok">Funcionou</span></li>
+        <li><i class="e-rodando"></i><span data-i18n="mp.leg.rodando">Rodando agora</span></li>
+        <li><i class="e-atencao"></i><span data-i18n="mp.leg.atencao">Pede atenção</span></li>
+        <li><i class="e-falhou"></i><span data-i18n="mp.leg.falhou">Falhou</span></li>
+        <li><i class="e-sem"></i><span data-i18n="mp.leg.sem">Não executado ou sem medição</span></li>
+      </ul>
+      <div class="mapa"><svg id="mapa" role="group" aria-label="Mapa do pipeline"></svg></div>
+      <div class="detalhe" id="d-mapa" aria-live="polite"></div>
+    </div>
+  </section>
+
   <div class="wrap corpo">
     <section class="bloco" aria-labelledby="t-dag">
       <div class="cab-bloco">
@@ -212,5 +231,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
 <script src="assets/app.js"></script>
 <script src="assets/pipeline.js"></script>
+<script src="assets/estado.js"></script>
+<script src="assets/mapa.js"></script>
 </body>
 </html>

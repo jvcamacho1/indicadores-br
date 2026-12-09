@@ -33,6 +33,7 @@ carregar:  ## carga completa sem Airflow (mais rápida que o backfill)
 dbt:  ## freshness + dbt build (modelos, testes e unit tests)
 	$(DBT) source freshness $(DBT_ARGS)
 	$(DBT) build $(DBT_ARGS)
+	$(EXEC) cp /opt/projeto/dbt/target/run_results.json /opt/projeto/dbt/target/build_results.json
 
 docs:  ## documentação estática do dbt
 	$(DBT) docs generate --static $(DBT_ARGS)

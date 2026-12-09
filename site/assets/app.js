@@ -72,6 +72,7 @@ function aplicarIdioma(lang) {
   store.set("lang", lang);
   if (estado.dados) desenhar();
   desenharPipeline();
+  desenharMapa();
 }
 
 /* ---------- formatação ---------- */
@@ -290,6 +291,7 @@ function mostrarVista(nome, { rolar = true } = {}) {
   if (mudou && rolar) window.scrollTo(0, 0);
   // Chart.js não mede canvas escondido: os gráficos são refeitos ao voltar para o painel
   desenharGraficos();
+  aoMostrarVista();
 }
 
 function vistaDoHash() { return location.hash.slice(1); }
@@ -313,14 +315,14 @@ document.getElementById("tema").addEventListener("click", () => {
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (!root.dataset.theme) desenharGraficos(); });
 window.addEventListener("hashchange", () => mostrarVista(vistaDoHash()));
 
-/* pipeline.js carrega depois deste arquivo; a inicialização espera os dois */
+/* pipeline.js, estado.js e mapa.js carregam depois deste arquivo; a inicialização espera todos */
 document.addEventListener("DOMContentLoaded", () => {
   mostrarVista(VISTAS.includes(vistaDoHash()) ? vistaDoHash() : "painel", { rolar: false });
   const langInicial = store.get("lang") || ((navigator.language || "pt").toLowerCase().startsWith("pt") ? "pt" : "en");
   aplicarIdioma(langInicial);
   fetch("data.json")
     .then((r) => r.json())
-    .then((d) => { estado.dados = d; desenhar(); desenharPipeline(); })
+    .then((d) => { estado.dados = d; desenhar(); desenharPipeline(); desenharMapa(); })
     .catch((e) => {
       document.getElementById("tiles").textContent = "Não foi possível carregar data.json / Could not load data.json";
       console.error(e);
